@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>18-Electron Rule Simulator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    min-height: 100vh;
+    color: #333;
+  }
+  .container {
+    max-width: 1100px;
+    margin: 20px auto;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    overflow: hidden;
+  }
+  header {
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    color: #fff;
+    padding: 25px;
+    text-align: center;
+  }
+  header h1 { font-size: 28px; margin-bottom: 5px; }
+  header p { font-size: 14px; opacity: 0.85; }
+  .tabs {
+    display: flex;
+    background: #f0f0f0;
+    border-bottom: 2px solid #ddd;
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 14px 20px;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    font-size: 14px;
+    font-weight: 600;
+    color: #555;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+  .tab:hover { background: #e0e0e0; }
+  .tab.active {
+    background: #fff;
+    color: #2a5298;
+    border-bottom: 3px solid #2a5298;
+  }
+  .content { padding: 30px; min-height: 500px; }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fade 0.3s; }
+  @keyframes fade { from {opacity:0;} to {opacity:1;} }
+  h2 { color: #2a5298; margin-bottom: 15px; border-bottom: 2px solid #eee; padding-bottom: 8px; }
+  h3 { color: #1e3c72; margin: 15px 0 10px; }
+  p, li { line-height: 1.7; margin-bottom: 8px; }
+  ul, ol { margin-left: 25px; }
+  label { display: block; margin: 12px 0 5px; font-weight: 600; color: #444; }
+  input, select, button {
+    padding: 10px;
+    font-size: 14px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    width: 100%;
+    font-family: inherit;
+  }
+  input:focus, select:focus { outline: none; border-color: #2a5298; }
+  button {
+    background: linear-gradient(135deg, #2a5298, #1e3c72);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    transition: transform 0.1s;
+    width: auto;
+    padding: 10px 25px;
+    margin-top: 15px;
+  }
+  button:hover { transform: translateY(-2px); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-secondary {
+    background: linear-gradient(135deg, #6c757d, #495057);
+  }
+  .btn-success {
+    background: linear-gradient(135deg, #28a745, #1e7e34);
+  }
+  .btn-danger {
+    background: linear-gradient(135deg, #dc3545, #a71d2a);
+  }
+  .complex-card {
+    border: 2px solid #2a5298;
+    border-radius: 10px;
+    padding: 20px;
+    margin: 15px 0;
+    background: #f8f9ff;
+  }
+  .complex-formula {
+    font-size: 22px;
+    font-weight: bold;
+    color: #1e3c72;
+    text-align: center;
+    margin: 10px 0;
+    padding: 10px;
+    background: #fff;
+    border-radius: 6px;
+  }
+  .calc-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0;
+    padding: 8px;
+    background: #fff;
+    border-radius: 6px;
+  }
+  .calc-row label { margin: 0; flex: 1; font-weight: normal; }
+  .calc-row input { width: 100px; }
+  .result-box {
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 15px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .correct { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+  .incorrect { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+  .info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+  .quiz-question {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    margin: 15px 0;
+    border-left: 4px solid #2a5298;
+  }
+  .quiz-option {
+    display: block;
+    padding: 10px;
+    margin: 5px 0;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .quiz-option:hover { background: #e7f0ff; border-color: #2a5298; }
+  .quiz-option.selected { background: #cfe2ff; border-color: #2a5298; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    background: #fff;
+  }
+  th, td {
+    padding: 10px;
+    border: 1px solid #ddd;
+    text-align: left;
+  }
+  th { background: #2a5298; color: #fff; }
+  tr:nth-child(even) { background: #f8f9fa; }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+    margin: 20px 0;
+  }
+  .stat-card {
+    background: linear-gradient(135deg, #2a5298, #1e3c72);
+    color: #fff;
+    padding: 20px;
+    border-radius: 10px;
+    text-align: center;
+  }
+  .stat-card .num { font-size: 32px; font-weight: bold; }
+  .stat-card .lbl { font-size: 13px; opacity: 0.9; margin-top: 5px; }
+  .alert {
+    padding: 12px;
+    border-radius: 6px;
+    margin: 10px 0;
+  }
+  .alert-info { background: #d1ecf1; color: #0c5460; }
+  .alert-warning { background: #fff3cd; color: #856404; }
+  .alert-success { background: #d4edda; color: #155724; }
+  .formula-table {
+    width: 100%;
+    margin: 10px 0;
+  }
+  .formula-table td {
+    padding: 6px 10px;
+    border: 1px solid #ddd;
+  }
+  .formula-table td:first-child {
+    font-weight: bold;
+    background: #e7f0ff;
+    width: 40%;
+  }
+  footer {
+    text-align: center;
+    padding: 15px;
+    background: #f0f0f0;
+    font-size: 12px;
+    color: #666;
+  }
+  .hidden { display: none; }
+  .login-box {
+    max-width: 400px;
+    margin: 40px auto;
+    padding: 30px;
+    background: #f8f9fa;
+    border-radius: 10px;
+    border: 1px solid #ddd;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>⚛️ 18-Electron Rule Interactive Simulator</h1>
+    <p>Organometallic Chemistry — Virtual Laboratory</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="register">📝 Registration</button>
+    <button class="tab" data-tab="theory">📖 Theory</button>
+    <button class="tab" data-tab="objectives">🎯 Objectives</button>
+    <button class="tab" data-tab="simulator">🧪 Simulator</button>
+    <button class="tab" data-tab="exercises">✏️ Exercises</button>
+    <button class="tab" data-tab="assessment">📊 Self-Assessment</button>
+    <button class="tab" data-tab="report">📄 Report</button>
+    <button class="tab" data-tab="teacher">👨‍🏫 Teacher</button>
+  </div>
+
+  <div class="content">
+
+    <!-- REGISTRATION -->
+    <div class="panel active" id="register">
+      <h2>Student Registration</h2>
+      <p>Please enter your details before starting the simulation.</p>
+      <div id="regForm">
+        <label>Full Name *</label>
+        <input type="text" id="regName" placeholder="e.g. Jane Doe">
+        <label>Register Number *</label>
+        <input type="text" id="regNumber" placeholder="e.g. CHEM2026001">
+        <label>Email Address *</label>
+        <input type="email" id="regEmail" placeholder="e.g. jane@university.edu">
+        <label>Batch / Section</label>
+        <input type="text" id="regBatch" placeholder="e.g. MSc Chemistry - 2026">
+        <button onclick="registerStudent()">Register & Begin</button>
+      </div>
+      <div id="regStatus" class="alert alert-success hidden"></div>
+    </div>
+
+    <!-- THEORY -->
+    <div class="panel" id="theory">
+      <h2>Theory: The 18-Electron Rule</h2>
+      <p>The <b>18-electron rule</b> is the transition-metal analogue of the octet rule. It states that thermodynamically stable organometallic complexes often have <b>18 valence electrons</b> filling the nine valence orbitals of the metal (one <i>s</i>, three <i>p</i>, and five <i>d</i>).</p>
+
+      <h3>1. Why 18 Electrons?</h3>
+      <p>In an octahedral coordination environment, the metal's valence orbitals combine with ligand orbitals to form:</p>
+      <ul>
+        <li>6 bonding molecular orbitals (filled by ligand electrons)</li>
+        <li>9 non-bonding / weakly antibonding orbitals (metal-centered)</li>
+        <li>6 strongly antibonding orbitals (empty in stable complexes)</li>
+      </ul>
+      <p>Filling the 9 non-bonding orbitals requires <b>9 × 2 = 18 electrons</b>.</p>
+
+      <h3>2. Electron-Counting Methods</h3>
+      <p><b>Method A — Neutral (Covalent) Method:</b> Treat the metal as a neutral atom and ligands as neutral donors.</p>
+      <table class="formula-table">
+        <tr><td>Metal</td><td>Valence e⁻ = Group number</td></tr>
+        <tr><td>L-type ligand (CO, PR₃, NH₃, C₂H₄)</td><td>Donates 2 e⁻</td></tr>
+        <tr><td>X-type ligand (Cl, H, CH₃)</td><td>Donates 1 e⁻</td></tr>
+        <tr><td>η⁵-Cp (C₅H₅)</td><td>Donates 5 e⁻</td></tr>
+        <tr><td>η⁶-C₆H₆</td><td>Donates 6 e⁻</td></tr>
+        <tr><td>Charge</td><td>Subtract for cations, add for anions</td></tr>
+      </table>
+
+      <p><b>Method B — Ionic (Oxidation-State) Method:</b> Assign oxidation state to metal, then count d-electrons + ligand donations.</p>
+
+      <h3>3. Worked Example: Ferrocene, Fe(η⁵-C₅H₅)₂</h3>
+      <ul>
+        <li>Fe (Group 8) → 8 e⁻</li>
+        <li>2 × η⁵-Cp → 2 × 5 = 10 e⁻</li>
+        <li>Charge = 0 → 0 e⁻</li>
+        <li><b>Total = 8 + 10 = 18 e⁻ ✓</b></li>
+      </ul>
+
+      <h3>4. Exceptions</h3>
+      <ul>
+        <li><b>16-electron complexes</b>: Square-planar d⁸ complexes (e.g., Vaska's complex, Wilkinson's catalyst) are stable with 16 e⁻.</li>
+        <li><b>Early transition metals</b> (Ti, V, Cr): often electron-deficient (&lt;18 e⁻).</li>
+        <li><b>Late transition metals</b> with bulky ligands may be 16 e⁻.</li>
+      </ul>
+    </div>
+
+    <!-- OBJECTIVES -->
+    <div class="panel" id="objectives">
+      <h2>Learning Objectives</h2>
+      <p>After completing this simulator, the student will be able to:</p>
+      <ol>
+        <li>Explain the origin and significance of the 18-electron rule in organometallic chemistry.</li>
+        <li>Identify the valence orbitals involved (one s, three p, five d).</li>
+        <li>Apply both the neutral (covalent) and ionic methods of electron counting.</li>
+        <li>Classify common ligands (L-type, X-type, LX-type, Cp, arene) and assign their electron contributions.</li>
+        <li>Determine the oxidation state and d-electron count of the central metal.</li>
+        <li>Predict whether a given organometallic complex obeys the 18-electron rule.</li>
+        <li>Recognize common 16-electron exceptions (square-planar d⁸ complexes).</li>
+        <li>Rationalize the stability, reactivity, and geometry of organometallic complexes using electron-count arguments.</li>
+      </ol>
+      <div class="alert alert-info">
+        <b>💡 Tip:</b> Complete the Simulator and Exercises tabs before attempting the Self-Assessment. Your performance will be recorded in the Report tab.
+      </div>
+    </div>
+
+    <!-- SIMULATOR -->
+    <div class="panel" id="simulator">
+      <h2>Interactive Electron-Counting Simulator</h2>
+      <p>Select a complex, then enter the electron contributions step by step. The simulator will verify your count.</p>
+
+      <label>Choose a Complex:</label>
+      <select id="complexSelect" onchange="loadComplex()">
+        <option value="">-- Select a complex --</option>
+      </select>
+
+      <div id="simArea" class="hidden">
+        <div class="complex-card">
+          <div class="complex-formula" id="simFormula"></div>
+          <p id="simDesc" style="text-align:center; font-style:italic;"></p>
+          <div id="simInputs"></div>
+          <button onclick="checkCount()">Check My Count</button>
+          <button class="btn-secondary" onclick="showSolution()">Show Solution</button>
+          <div id="simResult"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXERCISES -->
+    <div class="panel" id="exercises">
+      <h2>Practice Exercises</h2>
+      <p>Work through the following problems. Your answers are saved automatically.</p>
+      <div id="exerciseList"></div>
+      <button onclick="checkAllExercises()">Check All Answers</button>
+      <div id="exSummary"></div>
+    </div>
+
+    <!-- SELF-ASSESSMENT -->
+    <div class="panel" id="assessment">
+      <h2>Self-Assessment Quiz</h2>
+      <p>Answer 10 multiple-choice questions. Your score will be recorded.</p>
+      <div id="quizArea"></div>
+      <button onclick="submitQuiz()">Submit Quiz</button>
+      <div id="quizResult"></div>
+    </div>
+
+    <!-- REPORT -->
+    <div class="panel" id="report">
+      <h2>Your Performance Report</h2>
+      <div id="reportContent"></div>
+      <button onclick="window.print()">🖨️ Print / Save as PDF</button>
+    </div>
+
+    <!-- TEACHER -->
+    <div class="panel" id="teacher">
+      <h2>👨‍🏫 Teacher Dashboard</h2>
+      <div id="teacherLogin" class="login-box">
+        <label>Enter Teacher Password:</label>
+        <input type="password" id="teacherPwd" placeholder="Password">
+        <button onclick="teacherLogin()">Login</button>
+        <p style="font-size:12px; color:#666; margin-top:10px;">Default password: <code>teacher123</code> (change in source code)</p>
+      </div>
+      <div id="teacherDash" class="hidden">
+        <div class="stat-grid" id="teacherStats"></div>
+        <h3>Student Records</h3>
+        <div style="overflow-x:auto;">
+          <table id="studentTable">
+            <thead>
+              <tr>
+                <th>Name</th><th>Reg No.</th><th>Email</th><th>Batch</th>
+                <th>Simulator</th><th>Exercises</th><th>Quiz</th><th>Total</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <button class="btn-success" onclick="exportCSV()">📥 Export CSV</button>
+        <button class="btn-danger" onclick="clearAllData()">🗑️ Clear All Data</button>
+        <button class="btn-secondary" onclick="teacherLogout()">Logout</button>
+      </div>
+    </div>
+
+  </div>
+  <footer>© 2026 Organometallic Chemistry Virtual Lab — For educational use</footer>
+</div>
+
+<script>
+/* ============ DATA ============ */
+const TEACHER_PASSWORD = "teacher123";
+
+const complexes = [
+  {
+    id: 1, name: "Chromium hexacarbonyl", formula: "Cr(CO)₆",
+    desc: "A classic octahedral carbonyl complex.",
+    metal: "Cr", group: 6, charge: 0,
+    ligands: [
+      { name: "CO (L-type)", e: 2, count: 6 }
+    ],
+    total: 18, note: "18 e⁻ — stable octahedral complex"
+  },
+  {
+    id: 2, name: "Ferrocene", formula: "Fe(η⁵-C₅H₅)₂",
+    desc: "The iconic sandwich compound.",
+    metal: "Fe", group: 8, charge: 0,
+    ligands: [
+      { name: "η⁵-Cp", e: 5, count: 2 }
+    ],
+    total: 18, note: "18 e⁻ — very stable sandwich compound"
+  },
+  {
+    id: 3, name: "Nickel tetracarbonyl", formula: "Ni(CO)₄",
+    desc: "Tetrahedral carbonyl of nickel(0).",
+    metal: "Ni", group: 10, charge: 0,
+    ligands: [
+      { name: "CO (L-type)", e: 2, count: 4 }
+    ],
+    total: 18, note: "18 e⁻ — tetrahedral geometry"
+  },
+  {
+    id: 4, name: "Vaska's complex", formula: "IrCl(CO)(PPh₃)₂",
+    desc: "A square-planar Ir(I) complex.",
+    metal: "Ir", group: 9, charge: 0,
+    ligands: [
+      { name: "Cl (X-type)", e: 1, count: 1 },
+      { name: "CO (L-type)", e: 2, count: 1 },
+      { name: "PPh₃ (L-type)", e: 2, count: 2 }
+    ],
+    total: 16, note: "16 e⁻ — square-planar d⁸ exception"
+  },
+  {
+    id: 5, name: "Hexacarbonylmanganate(I)", formula: "[Mn(CO)₆]⁺",
+    desc: "Cationic octahedral carbonyl.",
+    metal: "Mn", group: 7, charge: 1,
+    ligands: [
+      { name: "CO (L-type)", e: 2, count: 6 }
+    ],
+    total: 18, note: "18 e⁻ — isoelectronic with Cr(CO)₆"
+  },
+  {
+    id: 6, name: "Wilkinson's catalyst", formula: "RhCl(PPh₃)₃",
+    desc: "Famous homogeneous hydrogenation catalyst.",
+    metal: "Rh", group: 9, charge: 0,
+    ligands: [
+      { name: "Cl (X-type)", e: 1, count: 1 },
+      { name: "PPh₃ (L-type)", e: 2, count: 3 }
+    ],
+    total: 16, note: "16 e⁻ — square-planar d⁸ exception"
+  },
+  {
+    id: 7, name: "Tetracarbonylferrate(2−)", formula: "[Fe(CO)₄]²⁻",
+    desc: "Anionic carbonyl of iron.",
+    metal: "Fe", group: 8, charge: -2,
+    ligands: [
+      { name: "CO (L-type)", e: 2, count: 4 }
+    ],
+    total: 18, note: "18 e⁻ — tetrahedral anion"
+  },
+  {
+    id: 8, name: "Cobaltocene", formula: "Co(η⁵-C₅H₅)₂",
+    desc: "A 19-electron sandwich compound — a strong reducing agent.",
+    metal: "Co", group: 9, charge: 0,
+    ligands: [
+      { name: "η⁵-Cp", e: 5, count: 2 }
+    ],
+    total: 19, note: "19 e⁻ — one electron in antibonding orbital"
+  },
+  {
+    id: 9, name: "Titanocene dichloride", formula: "Cp₂TiCl₂",
+    desc: "A 16-electron early-transition-metal complex.",
+    metal: "Ti", group: 4, charge: 0,
+    ligands: [
+      { name: "η⁵-Cp", e: 5, count: 2 },
+      { name: "Cl (X-type)", e: 1, count: 2 }
+    ],
+    total: 16, note: "16 e⁻ — early metal, tetrahedral-like"
+  },
+  {
+    id: 10, name: "Hexacyanoferrate(II)", formula: "[Fe(CN)₆]⁴⁻",
+    desc: "Low-spin d⁶ octahedral complex.",
+    metal: "Fe", group: 8, charge: -2,
+    ligands: [
+      { name: "CN⁻ (LX-type, counted as 2e⁻ donor in neutral method)", e: 2, count: 6 }
+    ],
+    total: 18, note: "18 e⁻ — very stable low-spin complex"
+  }
+];
+
+const exercises = [
+  { q: "Count electrons in Mo(CO)₆. (Mo is Group 6)", a: 18 },
+  { q: "Count electrons in [V(CO)₆]⁻. (V is Group 5)", a: 18 },
+  { q: "Count electrons in [Co(NH₃)₆]³⁺ using the ionic method. Co³⁺ is d⁶; each NH₃ donates 2e⁻.", a: 18 },
+  { q: "Count electrons in W(CH₃)₆. (W is Group 6; CH₃ is X-type, 1e⁻)", a: 12 },
+  { q: "Count electrons in [ReH₉]²⁻. (Re is Group 7; each H is X-type, 1e⁻)", a: 18 },
+  { q: "Count electrons in CpRuCl(PPh₃)₂. (Ru is Group 8)", a: 18 },
+  { q: "Count electrons in [Fe(CO)₄]²⁻. (Fe is Group 8)", a: 18 },
+  { q: "Count electrons in OsO₄ using neutral method. (Os is Group 8; each O as X₂ = 2e⁻ donor × 4)", a: 16 }
+];
+
+const quiz = [
+  { q: "The 18-electron rule corresponds to filling which set of orbitals?",
+    opts: ["s + p", "s + p + d", "only d", "s + d"], a: 1 },
+  { q: "How many electrons does an η⁵-Cp ligand donate (neutral method)?",
+    opts: ["1", "2", "5", "6"], a: 2 },
+  { q: "The electron count of Fe(CO)₅ is:",
+    opts: ["16", "17", "18", "20"], a: 2 },
+  { q: "Which complex is a 16-electron square-planar d⁸ species?",
+    opts: ["Ni(CO)₄", "Wilkinson's catalyst", "Ferrocene", "Cr(CO)₆"], a: 1 },
+  { q: "The oxidation state of Ir in Vaska's complex IrCl(CO)(PPh₃)₂ is:",
+    opts: ["0", "+1", "+2", "+3"], a: 1 },
+  { q: "Cobaltocene, CoCp₂, has how many valence electrons?",
+    opts: ["17", "18", "19", "20"], a: 2 },
+  { q: "In the neutral method, an X-type ligand (Cl, H, CH₃) contributes:",
+    opts: ["1 e⁻", "2 e⁻", "3 e⁻", "0 e⁻"], a: 0 },
+  { q: "The complex [Mn(CO)₆]⁺ has how many electrons? (Mn = Group 7)",
+    opts: ["17", "18", "19", "20"], a: 1 },
+  { q: "Which of the following is NOT a reason for exceptions to the 18-e⁻ rule?",
+    opts: ["Bulky ligands", "Early transition metals", "Square-planar d⁸ geometry", "High oxidation states of late metals"], a: 3 },
+  { q: "Zeise's salt K[PtCl₃(C₂H₄)] has a Pt electron count of:",
+    opts: ["14", "16", "18", "20"], a: 1 }
+];
+
+/* ============ STATE ============ */
+let student = JSON.parse(localStorage.getItem("currentStudent") || "null");
+let simResults = JSON.parse(localStorage.getItem("simResults") || "{}");
+let exResults = JSON.parse(localStorage.getItem("exResults") || "{}");
+let quizScore = JSON.parse(localStorage.getItem("quizScore") || "null");
+let quizAnswers = JSON.parse(localStorage.getItem("quizAnswers") || "null");
+
+/* ============ TABS ============ */
+document.querySelectorAll(".tab").forEach(t => {
+  t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(x => x.classList.remove("active"));
+    t.classList.add("active");
+    document.getElementById(t.dataset.tab).classList.add("active");
+    if (t.dataset.tab === "report") renderReport();
+  });
+});
+
+/* ============ REGISTRATION ============ */
+function registerStudent() {
+  const name = document.getElementById("regName").value.trim();
+  const num = document.getElementById("regNumber").value.trim();
+  const email = document.getElementById("regEmail").value.trim();
+  const batch = document.getElementById("regBatch").value.trim();
+  if (!name || !num || !email) {
+    alert("Please fill in Name, Register Number, and Email.");
+    return;
+  }
+  if (!/^\S+@\S+\.\S+$/.test(email)) {
+    alert("Please enter a valid email.");
+    return;
+  }
+  student = { name, num, email, batch, time: new Date().toISOString() };
+  localStorage.setItem("currentStudent", JSON.stringify(student));
+  // Save to master list
+  let all = JSON.parse(localStorage.getItem("allStudents") || "[]");
+  const idx = all.findIndex(s => s.num === num);
+  if (idx >= 0) all[idx] = { ...all[idx], ...student };
+  else all.push(student);
+  localStorage.setItem("allStudents", JSON.stringify(all));
+
+  const box = document.getElementById("regStatus");
+  box.classList.remove("hidden");
+  box.innerHTML = `✅ Welcome, <b>${name}</b>! You are registered. Proceed to the <b>Theory</b> tab to begin.`;
+  document.getElementById("regForm").style.display = "none";
+}
+
+// Restore registration state
+if (student) {
+  document.getElementById("regForm").style.display = "none";
+  const box = document.getElementById("regStatus");
+  box.classList.remove("hidden");
+  box.innerHTML = `✅ Logged in as <b>${student.name}</b> (${student.num}). <button class="btn-secondary" style="margin-left:10px;padding:5px 10px;" onclick="logoutStudent()">Logout</button>`;
+}
+function logoutStudent() {
+  localStorage.removeItem("currentStudent");
+  location.reload();
+}
+
+/* ============ SIMULATOR ============ */
+const sel = document.getElementById("complexSelect");
+complexes.forEach(c => {
+  const o = document.createElement("option");
+  o.value = c.id; o.textContent = `${c.formula} — ${c.name}`;
+  sel.appendChild(o);
+});
+
+function loadComplex() {
+  const id = parseInt(sel.value);
+  const area = document.getElementById("simArea");
+  if (!id) { area.classList.add("hidden"); return; }
+  const c = complexes.find(x => x.id === id);
+  area.classList.remove("hidden");
+  document.getElementById("simFormula").textContent = c.formula;
+  document.getElementById("simDesc").textContent = c.desc;
+  const inputs = document.getElementById("simInputs");
+  inputs.innerHTML = "";
+  // Metal
+  inputs.innerHTML += `
+    <div class="calc-row">
+      <label>Metal: <b>${c.metal}</b> (Group ${c.group}) — valence e⁻</label>
+      <input type="number" id="in_metal" placeholder="e.g. ${c.group}">
+    </div>`;
+  // Charge
+  inputs.innerHTML += `
+    <div class="calc-row">
+      <label>Overall charge contribution (subtract for +, add for −)</label>
+      <input type="number" id="in_charge" value="0">
+    </div>`;
+  // Ligands
+  c.ligands.forEach((L, i) => {
+    inputs.innerHTML += `
+      <div class="calc-row">
+        <label>${L.count} × ${L.name} (each donates ${L.e} e⁻) — total donation</label>
+        <input type="number" id="in_L${i}" placeholder="e.g. ${L.count*L.e}">
+      </div>`;
+  });
+  inputs.innerHTML += `
+    <div class="calc-row" style="background:#fff3cd;">
+      <label><b>My total electron count</b></label>
+      <input type="number" id="in_total" placeholder="Total">
+    </div>`;
+  document.getElementById("simResult").innerHTML = "";
+}
+
+function checkCount() {
+  const id = parseInt(sel.value);
+  const c = complexes.find(x => x.id === id);
+  const metal = parseInt(document.getElementById("in_metal").value);
+  const charge = parseInt(document.getElementById("in_charge").value) || 0;
+  let ligSum = 0;
+  let ligOk = true;
+  c.ligands.forEach((L, i) => {
+    const v = parseInt(document.getElementById("in_L"+i).value);
+    if (!isNaN(v)) ligSum += v; else ligOk = false;
+  });
+  const total = parseInt(document.getElementById("in_total").value);
+  const metalOk = (metal === c.group);
+  const chargeOk = (charge === -c.charge); // user enters negative for positive charge
+  const totalOk = (total === c.total);
+
+  const res = document.getElementById("simResult");
+  if (metalOk && chargeOk && ligOk && totalOk) {
+    res.innerHTML = `<div class="result-box correct">✅ Correct! ${c.formula} has <b>${c.total} electrons</b>.<br>${c.note}</div>`;
+    simResults[id] = { correct: true, total: c.total };
+  } else {
+    let msg = "❌ Not quite. Check your values:<br>";
+    if (!metalOk) msg += `• Metal valence should be <b>${c.group}</b> (Group ${c.group}).<br>`;
+    if (!chargeOk) msg += `• Charge contribution should be <b>${-c.charge}</b>.<br>`;
+    if (!ligOk) msg += `• Fill in all ligand contributions.<br>`;
+    if (!totalOk) msg += `• Total should be <b>${c.total}</b>.<br>`;
+    msg += c.note;
+    res.innerHTML = `<div class="result-box incorrect">${msg}</div>`;
+    simResults[id] = { correct: false, total: total || 0 };
+  }
+  localStorage.setItem("simResults", JSON.stringify(simResults));
+}
+
+function showSolution() {
+  const id = parseInt(sel.value);
+  const c = complexes.find(x => x.id === id);
+  const res = document.getElementById("simResult");
+  let html = `<div class="result-box info"><b>Solution for ${c.formula}:</b><br>`;
+  html += `Metal ${c.metal} (Group ${c.group}) → <b>${c.group} e⁻</b><br>`;
+  if (c.charge !== 0) html += `Charge ${c.charge>0?"+":""}${c.charge} → <b>${-c.charge} e⁻</b><br>`;
+  c.ligands.forEach(L => {
+    html += `${L.count} × ${L.name} (${L.e} e⁻ each) → <b>${L.count*L.e} e⁻</b><br>`;
+  });
+  html += `<b>Total = ${c.total} e⁻</b><br>${c.note}</div>`;
+  res.innerHTML = html;
+}
+
+/* ============ EXERCISES ============ */
+const exList = document.getElementById("exerciseList");
+exercises.forEach((e, i) => {
+  exList.innerHTML += `
+    <div class="complex-card">
+      <b>Exercise ${i+1}:</b> ${e.q}
+      <div class="calc-row">
+        <label>Your answer (electron count):</label>
+        <input type="number" id="ex_${i}" placeholder="e.g. 18">
+      </div>
+      <div id="ex_res_${i}"></div>
+    </div>`;
+});
+
+function checkAllExercises() {
+  let correct = 0;
+  exercises.forEach((e, i) => {
+    const v = parseInt(document.getElementById("ex_"+i).value);
+    const box = document.getElementById("ex_res_"+i);
+    if (v === e.a) {
+      box.innerHTML = `<div class="result-box correct">✅ Correct! ${e.a} electrons.</div>`;
+      exResults[i] = true; correct++;
+    } else {
+      box.innerHTML = `<div class="result-box incorrect">❌ Incorrect. Correct answer: <b>${e.a}</b> electrons.</div>`;
+      exResults[i] = false;
+    }
+  });
+  localStorage.setItem("exResults", JSON.stringify(exResults));
+  document.getElementById("exSummary").innerHTML =
+    `<div class="result-box info">You got <b>${correct}/${exercises.length}</b> exercises correct.</div>`;
+}
+
+/* ============ QUIZ ============ */
+const qArea = document.getElementById("quizArea");
+quiz.forEach((q, i) => {
+  let opts = q.opts.map((o, j) =>
+    `<label class="quiz-option"><input type="radio" name="q${i}" value="${j}"> ${o}</label>`
+  ).join("");
+  qArea.innerHTML += `
+    <div class="quiz-question">
+      <b>Q${i+1}.</b> ${q.q}
+      ${opts}
+    </div>`;
+});
+
+function submitQuiz() {
+  let score = 0;
+  const answers = [];
+  quiz.forEach((q, i) => {
+    const sel = document.querySelector(`input[name="q${i}"]:checked`);
+    const ans = sel ? parseInt(sel.value) : -1;
+    answers.push(ans);
+    if (ans === q.a) score++;
+  });
+  quizScore = { score, total: quiz.length, pct: Math.round(score/quiz.length*100), time: new Date().toISOString() };
+  quizAnswers = answers;
+  localStorage.setItem("quizScore", JSON.stringify(quizScore));
+  localStorage.setItem("quizAnswers", JSON.stringify(quizAnswers));
+
+  let html = `<div class="result-box ${score>=7?'correct':score>=5?'info':'incorrect'}">
+    <b>Score: ${score} / ${quiz.length} (${quizScore.pct}%)</b><br>`;
+  quiz.forEach((q, i) => {
+    const ok = answers[i] === q.a;
+    html += `<div style="text-align:left;margin-top:8px;">
+      ${ok?'✅':'❌'} Q${i+1}: ${ok?'Correct':'Correct answer: '+q.opts[q.a]}
+    </div>`;
+  });
+  html += `</div>`;
+  document.getElementById("quizResult").innerHTML = html;
+}
+
+/* ============ REPORT ============ */
+function renderReport() {
+  const box = document.getElementById("reportContent");
+  if (!student) {
+    box.innerHTML = `<div class="alert alert-warning">Please register first in the Registration tab.</div>`;
+    return;
+  }
+  const simDone = Object.keys(simResults).length;
+  const simCorrect = Object.values(simResults).filter(x => x.correct).length;
+  const exDone = Object.keys(exResults).length;
+  const exCorrect = Object.values(exResults).filter(x => x).length;
+  const q = quizScore || { score: 0, total: quiz.length, pct: 0 };
+
+  const total = simCorrect + exCorrect + q.score;
+  const max = complexes.length + exercises.length + quiz.length;
+  const pct = Math.round(total/max*100);
+  let grade = "F";
+  if (pct >= 90) grade = "O (Outstanding)";
+  else if (pct >= 80) grade = "A";
+  else if (pct >= 70) grade = "B";
+  else if (pct >= 60) grade = "C";
+  else if (pct >= 50) grade = "P (Pass)";
+
+  box.innerHTML = `
+    <h3>Student Information</h3>
+    <table>
+      <tr><td><b>Name</b></td><td>${student.name}</td></tr>
+      <tr><td><b>Register Number</b></td><td>${student.num}</td></tr>
+      <tr><td><b>Email</b></td><td>${student.email}</td></tr>
+      <tr><td><b>Batch</b></td><td>${student.batch || '-'}</td></tr>
+      <tr><td><b>Date</b></td><td>${new Date().toLocaleString()}</td></tr>
+    </table>
+
+    <h3>Performance Summary</h3>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="num">${simCorrect}/${complexes.length}</div><div class="lbl">Simulator</div></div>
+      <div class="stat-card"><div class="num">${exCorrect}/${exercises.length}</div><div class="lbl">Exercises</div></div>
+      <div class="stat-card"><div class="num">${q.score}/${q.total}</div><div class="lbl">Quiz</div></div>
+      <div class="stat-card"><div class="num">${pct}%</div><div class="lbl">Overall</div></div>
+    </div>
+
+    <h3>Detailed Breakdown</h3>
+    <table>
+      <tr><th>Component</th><th>Attempted</th><th>Correct</th><th>Score</th></tr>
+      <tr><td>Simulator (complexes)</td><td>${simDone}</td><td>${simCorrect}</td><td>${simCorrect}/${complexes.length}</td></tr>
+      <tr><td>Exercises</td><td>${exDone}</td><td>${exCorrect}</td><td>${exCorrect}/${exercises.length}</td></tr>
+      <tr><td>Self-Assessment Quiz</td><td>${quizScore?quiz.length:0}</td><td>${q.score}</td><td>${q.score}/${q.total}</td></tr>
+      <tr style="background:#e7f0ff;"><td><b>Total</b></td><td colspan="2"></td><td><b>${total}/${max} (${pct}%)</b></td></tr>
+    </table>
+
+    <h3>Grade</h3>
+    <div class="result-box ${pct>=60?'correct':'incorrect'}" style="font-size:20px;">
+      <b>Grade: ${grade}</b>
+    </div>
+
+    <h3>Feedback</h3>
+    <div class="alert alert-info">
+      ${pct>=80 ? "Excellent work! You have a strong grasp of the 18-electron rule.":
+        pct>=60 ? "Good effort. Review the exceptions (16-e⁻ square-planar complexes) and practice more electron counting.":
+        "Please revisit the Theory tab and work through the Simulator again before retaking the quiz."}
+    </div>
+  `;
+}
+
+/* ============ TEACHER ============ */
+function teacherLogin() {
+  const p = document.getElementById("teacherPwd").value;
+  if (p === TEACHER_PASSWORD) {
+    document.getElementById("teacherLogin").classList.add("hidden");
+    document.getElementById("teacherDash").classList.remove("hidden");
+    renderTeacher();
+  } else {
+    alert("Incorrect password.");
+  }
+}
+function teacherLogout() {
+  document.getElementById("teacherLogin").classList.remove("hidden");
+  document.getElementById("teacherDash").classList.add("hidden");
+  document.getElementById("teacherPwd").value = "";
+}
+
+function renderTeacher() {
+  const all = JSON.parse(localStorage.getItem("allStudents") || "[]");
+  const allSim = JSON.parse(localStorage.getItem("allSimResults") || "{}");
+  const allEx = JSON.parse(localStorage.getItem("allExResults") || "{}");
+  const allQuiz = JSON.parse(localStorage.getItem("allQuizScores") || "{}");
+
+  // Stats
+  const totalStudents = all.length;
+  const avgQuiz = all.length ? Math.round(all.reduce((s,st)=>{
+    const q = allQuiz[st.num];
+    return s + (q ? q.pct : 0);
+  },0)/all.length) : 0;
+
+  document.getElementById("teacherStats").innerHTML = `
+    <div class="stat-card"><div class="num">${totalStudents}</div><div class="lbl">Total Students</div></div>
+    <div class="stat-card"><div class="num">${avgQuiz}%</div><div class="lbl">Avg Quiz %</div></div>
+    <div class="stat-card"><div class="num">${complexes.length}</div><div class="lbl">Simulator Tasks</div></div>
+    <div class="stat-card"><div class="num">${quiz.length}</div><div class="lbl">Quiz Questions</div></div>
+  `;
+
+  const tbody = document.querySelector("#studentTable tbody");
+  tbody.innerHTML = "";
+  if (all.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;">No students registered yet.</td></tr>`;
+    return;
+  }
+  all.forEach(st => {
+    const sim = allSim[st.num] || {};
+    const ex = allEx[st.num] || {};
+    const q = allQuiz[st.num] || { score: 0, total: quiz.length };
+    const simC = Object.values(sim).filter(x=>x.correct).length;
+    const exC = Object.values(ex).filter(x=>x).length;
+    const total = simC + exC + q.score;
+    const max = complexes.length + exercises.length + quiz.length;
+    const pct = Math.round(total/max*100);
+    tbody.innerHTML += `
+      <tr>
+        <td>${st.name}</td><td>${st.num}</td><td>${st.email}</td><td>${st.batch||'-'}</td>
+        <td>${simC}/${complexes.length}</td>
+        <td>${exC}/${exercises.length}</td>
+        <td>${q.score}/${q.total} (${q.pct||0}%)</td>
+        <td><b>${total}/${max} (${pct}%)</b></td>
+        <td><button class="btn-danger" style="padding:5px 10px;" onclick="deleteStudent('${st.num}')">Delete</button></td>
+      </tr>`;
+  });
+}
+
+// Save current student data to master store whenever it changes
+function syncStudentData() {
+  if (!student) return;
+  let allSim = JSON.parse(localStorage.getItem("allSimResults") || "{}");
+  let allEx = JSON.parse(localStorage.getItem("allExResults") || "{}");
+  let allQuiz = JSON.parse(localStorage.getItem("allQuizScores") || "{}");
+  allSim[student.num] = simResults;
+  allEx[student.num] = exResults;
+  if (quizScore) allQuiz[student.num] = quizScore;
+  localStorage.setItem("allSimResults", JSON.stringify(allSim));
+  localStorage.setItem("allExResults", JSON.stringify(allEx));
+  localStorage.setItem("allQuizScores", JSON.stringify(allQuiz));
+}
+// Hook into storage
+const origSet = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function(k, v) {
+  origSet(k, v);
+  if (["simResults","exResults","quizScore"].includes(k)) syncStudentData();
+};
+
+function deleteStudent(num) {
+  if (!confirm("Delete this student's record?")) return;
+  let all = JSON.parse(localStorage.getItem("allStudents") || "[]");
+  all = all.filter(s => s.num !== num);
+  localStorage.setItem("allStudents", JSON.stringify(all));
+  let allSim = JSON.parse(localStorage.getItem("allSimResults") || "{}");
+  let allEx = JSON.parse(localStorage.getItem("allExResults") || "{}");
+  let allQuiz = JSON.parse(localStorage.getItem("allQuizScores") || "{}");
+  delete allSim[num]; delete allEx[num]; delete allQuiz[num];
+  localStorage.setItem("allSimResults", JSON.stringify(allSim));
+  localStorage.setItem("allExResults", JSON.stringify(allEx));
+  localStorage.setItem("allQuizScores", JSON.stringify(allQuiz));
+  renderTeacher();
+}
+
+function clearAllData() {
+  if (!confirm("This will erase ALL student data. Continue?")) return;
+  ["allStudents","allSimResults","allExResults","allQuizScores"].forEach(k=>localStorage.removeItem(k));
+  renderTeacher();
+}
+
+function exportCSV() {
+  const all = JSON.parse(localStorage.getItem("allStudents") || "[]");
+  const allSim = JSON.parse(localStorage.getItem("allSimResults") || "{}");
+  const allEx = JSON.parse(localStorage.getItem("allExResults") || "{}");
+  const allQuiz = JSON.parse(localStorage.getItem("allQuizScores") || "{}");
+  let csv = "Name,Register No,Email,Batch,Simulator,Exercises,Quiz Score,Quiz %,Total,Grade\n";
+  all.forEach(st => {
+    const sim = allSim[st.num] || {};
+    const ex = allEx[st.num] || {};
+    const q = allQuiz[st.num] || { score: 0, total: quiz.length, pct: 0 };
+    const simC = Object.values(sim).filter(x=>x.correct).length;
+    const exC = Object.values(ex).filter(x=>x).length;
+    const total = simC + exC + q.score;
+    const max = complexes.length + exercises.length + quiz.length;
+    const pct = Math.round(total/max*100);
+    let grade = "F";
+    if (pct>=90) grade="O"; else if(pct>=80) grade="A"; else if(pct>=70) grade="B";
+    else if(pct>=60) grade="C"; else if(pct>=50) grade="P";
+    csv += `"${st.name}","${st.num}","${st.email}","${st.batch||''}",${simC}/${complexes.length},${exC}/${exercises.length},${q.score}/${q.total},${q.pct||0}%,${total}/${max},${grade}\n`;
+  });
+  const blob = new Blob([csv], {type:"text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "student_performance.csv";
+  a.click();
+}
+</script>
+</body>
+</html>
